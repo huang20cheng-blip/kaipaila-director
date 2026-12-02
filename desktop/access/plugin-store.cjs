@@ -11,7 +11,7 @@ function pluginStore(app) {
             return [s.dev, s.ino, s.size, s.ctimeNs, s.mtimeNs].join(':');
         } catch { return null; }
     }
-    const transaction = async work => {
+    const transaction = async (work, deviceOnly = false) => {
         if (!['win32', 'darwin'].includes(process.platform)) throw Error('原插件的设备授权支持 Windows 和 macOS。');
         const name = process.platform === 'win32' ? 'license-store.exe' : 'license-store';
         const root = app.getAppPath();
@@ -19,7 +19,7 @@ function pluginStore(app) {
             [path.join(root, 'native-license', name), path.join(root, '.audit/desktop-app/native-license', name)].find(f => fs.existsSync(f));
         if (!file || !fs.existsSync(file)) throw Error('本机授权组件缺失，请重新解压完整测试包。');
         // Private anonymous pipes only. Nothing from the license record is logged or passed on the command line.
-        const child = spawn(file, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+        const child = spawn(file, deviceOnly ? ['--device-request'] : [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
         const closed = new Promise(resolve => {
             child.once('error', () => resolve(-1)); child.once('close', resolve);
         });
@@ -32,11 +32,19 @@ function pluginStore(app) {
             let value;
             try { value = JSON.parse(line.value); } catch { throw Error('系统授权组件返回了无效结果。'); }
             if (value?.error === 'busy') throw Error('插件正在核验授权，请稍后重试。');
+            if (value?.error === 'permissions') throw Error('当前系统账户无法访问插件授权目录，请检查该目录的读写权限。');
+            if (value?.error === 'record') throw Error('插件授权记录的格式无法读取。可以先导出设备请求，原记录已保留。');
+            if (value?.error === 'protected') throw Error('无法解开插件授权记录。请使用原系统账户，或先导出设备请求联系授权管理员。');
+            if (value?.error === 'device') throw Error('无法读取本机设备标识，请检查系统权限后重试。');
             if (value?.error) throw Error('无法打开插件授权记录，请使用原系统账户并解锁其安全存储。');
             return value;
         }
         try {
             const snapshot = await receive();
+            if (deviceOnly) {
+                if (await closed !== 0) throw Error('无法读取本机设备标识。');
+                return (await work(snapshot)).result;
+            }
             if (typeof snapshot.value !== 'string' || typeof snapshot.cache !== 'string') throw Error('插件授权记录不可用。');
             const answer = await work(snapshot);
             child.stdin.write(JSON.stringify(Object.hasOwn(answer, 'value') ? { value: answer.value } : {}) + '\n');

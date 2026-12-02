@@ -53,6 +53,8 @@ function createPluginLicense({ transaction, config = released, request = wire.re
     async function run(action, input) {
         return transaction(async ({ device, value }) => {
             if (typeof device !== 'string' || !/^[0-9a-f]{64}$/.test(device)) throw Error('无法识别本机设备。');
+            if (action === 'export')
+                return { result: { format: 'muki-device-request-v1', product_id: config.product_id, device_id: device, client_version: '2.1.0' } };
             const record = readRecord(value);
             let current = claims(record.token, device), dirty = false;
             for (const denial of deniedThisRun) remember(record.denials, denial);
@@ -94,15 +96,13 @@ function createPluginLicense({ transaction, config = released, request = wire.re
                 if (!exact(input, ['format', 'product_id', 'token']) || input.format !== 'muki-offline-license-v1' ||
                     input.product_id !== config.product_id || !allowed(c)) throw Error('离线授权无效、已到期或属于其他设备。');
                 save(input.token, c);
-            } else if (action === 'export') {
-                return { result: { format: 'muki-device-request-v1', product_id: config.product_id, device_id: device, client_version: '2.1.0' } };
             }
             const active = allowed(current);
             if (record.denials.length > 256) throw Error('授权历史已满，请联系管理员。');
             return { result: { allowed: active, expires: active && current.exp !== undefined ? Number(current.exp) : null,
                 message: !active && record.token ? '原插件授权已失效、已到期或与本机不匹配。' : '' },
                 ...(dirty ? { value: wire.stringify({ format: 'muki-license-cache-v2', token: record.token, denials: record.denials }) } : {}) };
-        });
+        }, action === 'export');
     }
     return { run };
 }

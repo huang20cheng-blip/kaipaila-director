@@ -11,6 +11,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createAIHost } = require('./ai-host.cjs');
 const { createCodexConnector } = require('./codex-connector.cjs');
+const { createMacConnector } = require('./macos-connector.cjs');
 const { createMcpHost } = require('./mcp-host.cjs');
 const { releaseVersion } = require('./release-version.cjs');
 const { createAppMetrics } = require('./app-metrics.cjs');
@@ -54,7 +55,12 @@ function attachIntegration(window, mayUse = () => true) {
     const mcp = createMcpHost({ directory: app.getPath('userData'), safeStorage, definitions: MCP_TOOL_DEFINITIONS, call: callTool, version: releaseVersion(app.getVersion()),
         bridgeRuntime: { command: process.execPath, bridgePath: app.isPackaged ? path.join(process.resourcesPath, 'mcp', 'stdio-bridge.cjs') : path.join(app.getAppPath(), 'desktop', 'mcp-stdio.cjs') } });
     void mcp.initialize();
-    const connector = createCodexConnector({
+    const connector = process.platform === 'darwin' ? createMacConnector({
+        directory: app.getPath('userData'),
+        resources: app.isPackaged ? path.join(process.resourcesPath, 'connector') :
+            path.join(app.getAppPath(), 'connector-mac', process.arch),
+        openExternal: url => shell.openExternal(url),
+    }) : createCodexConnector({
         downloadDirectory: path.join(app.getPath('userData'), 'downloads'),
         bundledInstaller: process.platform === 'win32' && app.isPackaged &&
             { ...connectorRelease, path: path.join(process.resourcesPath, 'connector', connectorRelease.file) },
@@ -155,8 +161,9 @@ function attachIntegration(window, mayUse = () => true) {
     });
     window.webContents.on('did-start-navigation', details => { if (!details.isMainFrame || details.isSameDocument) return; ready = false; host.stop(); for (const task of pending.values()) { clearTimeout(task.timer); task.resolve({ ok: false, execution: 'unknown', error: '页面重新载入，调用结果未确认；请重新读取工程，不要直接重复写入' }); } pending.clear(); });
     window.on('closed', () => { host.stop(); blender?.dispose(); void reconstruction?.then(runtime=>runtime.dispose()).catch(()=>{}); void mcp.close(); for (const task of pending.values()) { clearTimeout(task.timer); task.resolve({ ok: false, execution: 'unknown', error: '软件已关闭，调用结果未确认；请重新读取工程，不要直接重复写入' }); }
+        void connector.close?.();
         windowEvents.forEach(name => window.removeListener(name, notifyWindowState));
         ipcMain.removeHandler('director-host'); ipcMain.removeListener('director-tool-result', resultHandler); ipcMain.removeListener('director-tools-ready', readyHandler); });
-    return { suspend: () => host.stop(), videoResponse:request=>videoSource.respond(request), isBusy: () => !!blender?.isBusy() || host.isRunning() || skillHost.isBusy() || pending.size > 0 || !!reconstructionRuntime?.isBusy() };
+    return { suspend: () => { host.stop(); void connector.suspend?.(); }, videoResponse:request=>videoSource.respond(request), isBusy: () => !!blender?.isBusy() || host.isRunning() || skillHost.isBusy() || pending.size > 0 || !!reconstructionRuntime?.isBusy() };
 }
 module.exports = { attachIntegration };

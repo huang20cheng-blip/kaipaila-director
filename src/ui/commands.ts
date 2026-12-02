@@ -170,10 +170,11 @@ export function createCommands(ctx: AppContext, inspectorTools: { handle(action:
                 await ctx.saveProject(true);
                 break;
             case 'open':
-                if (ctx.dirty)
-                    if (!ctx.showModal('打开项目', '<p class="modal-copy">当前修改尚未导出为项目文件。建议先保存，再打开其他项目。</p>', button('save-then-open', '保存后打开', '', 'primary') + button('choose-project', '直接打开', '', 'subtle'))) return;
-                else
+                if (ctx.dirty) {
+                    ctx.showModal('打开项目', '<p class="modal-copy">当前修改尚未导出为项目文件。建议先保存，再打开其他项目。</p>', button('save-then-open', '保存后打开', '', 'primary') + button('choose-project', '直接打开', '', 'subtle'));
+                } else {
                     $('#project-file').click();
+                }
                 break;
             case 'save-then-open':
                 if (!await ctx.saveProject()) break;

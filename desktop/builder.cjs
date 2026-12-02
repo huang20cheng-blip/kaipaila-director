@@ -41,6 +41,7 @@ module.exports = {
         artifactName: `KaipailaDirector-Setup-${version}.\${ext}`, uninstallDisplayName: `${metadata.productName} ${version}`, installerLanguages: ['zh_CN', 'en_US'] },
     // Unsigned build: skip keychain probing so packaging works without a Developer ID certificate.
     mac: { executableName: 'KaipailaDirector', target: [{ target: 'dmg', arch: ['arm64', 'x64'] }], icon: path.join(__dirname, 'icon.icns'), identity: null,
+        extraResources: [{ from: '.audit/desktop-app/connector-mac/${arch}', to: 'connector' }],
         category: 'public.app-category.video', artifactName: `KaipailaDirector-${version}-\${arch}.\${ext}` },
     dmg: { title: `${metadata.productName} ${version}`, writeUpdateInfo: false },
     linux: { target: [{ target: 'AppImage', arch: ['x64'] }, { target: 'tar.gz', arch: ['x64'] }], executableName: 'KaipailaDirector',

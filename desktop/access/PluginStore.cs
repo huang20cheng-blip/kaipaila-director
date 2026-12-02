@@ -37,6 +37,7 @@ internal static class PluginStore
             if (record.Count != 3 || !Equals(record["format"], "muki-license-cache-v2") ||
                 !record.ContainsKey("denials")) throw new InvalidDataException();
             token = record["token"] as string;
+            if (token == "" && record["denials"] is System.Collections.IList) return;
         }
         if (String.IsNullOrEmpty(token) || token.Length > 16384) throw new InvalidDataException();
         var parts = token.Split('.');
@@ -78,11 +79,17 @@ internal static class PluginStore
         Send(new { ok = true });
         Console.ReadLine(); // Parent samples the file revision before either product can write again.
     }
-    static int Main()
+    static int Main(string[] args)
     {
         try
         {
             Console.InputEncoding = Utf8; Console.OutputEncoding = Utf8;
+            if (args.Length == 1 && args[0] == "--device-request")
+            {
+                try { Send(new { device = Device() }); return 0; }
+                catch { Send(new { error = "device" }); return 1; }
+            }
+            if (args.Length != 0) return 1;
             string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "MUKI", "StudioSRT", "data", "license.jwt.dpapi");
             using (var guard = new Mutex(false, @"Local\MUKI-License-" + Digest(file.ToUpperInvariant())))
@@ -94,6 +101,10 @@ internal static class PluginStore
             }
             return 0;
         }
+        catch (CryptographicException) { Send(new { error = "protected" }); return 1; }
+        catch (UnauthorizedAccessException) { Send(new { error = "permissions" }); return 1; }
+        catch (InvalidDataException) { Send(new { error = "record" }); return 1; }
+        catch (FormatException) { Send(new { error = "record" }); return 1; }
         catch { Send(new { error = "store" }); return 1; }
     }
 }

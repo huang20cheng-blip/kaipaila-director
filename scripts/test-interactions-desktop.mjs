@@ -28,7 +28,10 @@ try {
   await save();
   findings.saveDialogCountForTwoSaves = await app.evaluate(() => globalThis.auditSaveCount);
   assert.equal(findings.saveDialogCountForTwoSaves, 1);
-  await page.locator('#project-file').setInputFiles(filename);
+  const chooseProject = page.waitForEvent('filechooser', { timeout: 5000 });
+  await page.locator('[data-menu="file"]').click();
+  await page.getByRole('menuitem', { name: '打开', exact: true }).click();
+  await (await chooseProject).setFiles(filename);
   await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(e => e.textContent === '项目已导入，可以继续编辑'));
   findings.openedUneditedDirty = await dirty();
   assert.equal(findings.openedUneditedDirty, false);

@@ -7,11 +7,14 @@ A 3D previsualization tool for AI video production. Build sets, block character 
 
 ![Stage view, camera view, and timeline](docs/images/workspace-current-en.png)
 
-Personal edition 0.1.0.
+Personal edition 0.1.2.
 
 The desktop app shares device activation with the Kaipaila plug-in. An activated computer opens the editor directly. On a new computer, use the plug-in activation code or import an offline license issued for that device. The original expiry and device limit apply.
 
-The Windows installer includes Codex Local Connector 1.0.1. Open Director Assistant → Channel Settings to start it. Each sign-in opens a separate Chrome or Edge window. Close the previous connector before starting the new version.
+Open Director Assistant → Channel Settings to start the local Codex connector.
+
+- Windows includes connector 1.0.2. Close the old connector first. Keep the new window open, complete browser sign-in, and obtain a temporary API. Enter the URL and key when prompted, then detect and save the channel.
+- On macOS 15 or later, the Apple Silicon and Intel installers each include a native connector. Start it, sign in using the Mac's default browser, then return to Director Assistant, detect the connector, select a chat model and save the channel.
 
 ## Features
 

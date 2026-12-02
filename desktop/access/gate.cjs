@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, powerMonitor } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 const { fileURLToPath, pathToFileURL } = require('node:url');
 const { createPluginLicense } = require('./plugin-license.cjs');
 const { pluginStore } = require('./plugin-store.cjs');
@@ -94,7 +95,15 @@ function createAccessGate({ openEditor, suspendEditor, leaveEditor }) {
                         filters: [{ name: '开拍啦设备请求', extensions: ['json'] }] });
                     if (pick.canceled) return publicState();
                     const req = await license.run('export');
-                    await fs.promises.writeFile(pick.filePath, JSON.stringify(req, null, 2) + '\n', { mode: 0o600 });
+                    const temporary = path.join(path.dirname(pick.filePath), '.device-request-' + randomUUID() + '.tmp');
+                    try {
+                        await fs.promises.writeFile(temporary, JSON.stringify(req, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+                        await fs.promises.rename(temporary, pick.filePath);
+                    }
+                    catch (e) {
+                        if (e.code === 'ENOSPC') throw Error('所选磁盘空间不足，请将设备请求保存到其他位置。');
+                        throw Error('设备请求未能保存，请选择有写入权限的本机文件夹重试。');
+                    } finally { await fs.promises.rm(temporary, { force: true }).catch(() => {}); }
                     return { ...publicState(), message: '设备请求已导出。请交给原插件的授权管理员。' };
                 }
                 if (action === 'activate') state = await license.run('activate', value);

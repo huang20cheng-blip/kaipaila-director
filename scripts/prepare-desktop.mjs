@@ -78,6 +78,9 @@ if (process.platform === 'win32') {
     await fs.copyFile(source, destination);
     if ((await fs.stat(destination)).size !== connectorRelease.bytes || await digest(destination) !== connectorRelease.sha256)
         throw Error('Bundled Windows connector failed verification.');
+} else if (process.platform === 'darwin') {
+    const { prepareMacConnector } = await import('./prepare-macos-connector.mjs');
+    await prepareMacConnector(desktopRoot);
 }
 await build({entryPoints:['desktop/language.cjs'],outfile:path.join(desktopRoot,'desktop/language.cjs'),bundle:true,platform:'node',format:'cjs',external:['electron'],sourcemap:false,minify:true});
 await fs.copyFile('desktop/preload.cjs', path.join(desktopRoot, 'desktop/preload.cjs'));

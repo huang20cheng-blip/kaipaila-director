@@ -4,7 +4,7 @@ import Security
 import IOKit
 import Darwin
 
-enum StoreError: Error { case storage, busy }
+enum StoreError: Error { case storage, busy, protected, record }
 let prefix = Data("MUKI-MAC-AESGCM-1\0".utf8)
 
 func send(_ result: [String: Any]) throws {
@@ -40,7 +40,7 @@ func licenseKey(create: Bool = false) throws -> SymmetricKey {
         guard added == errSecSuccess || added == errSecDuplicateItem else { throw StoreError.storage }
         return try licenseKey()
     }
-    guard status == errSecSuccess, let data = result as? Data, data.count == 32 else { throw StoreError.storage }
+    guard status == errSecSuccess, let data = result as? Data, data.count == 32 else { throw StoreError.protected }
     return SymmetricKey(data: data)
 }
 
@@ -50,6 +50,7 @@ func checkRecord(_ value: String) throws {
         guard let record = try JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any],
               record.count == 3, record["format"] as? String == "muki-license-cache-v2", record["denials"] is [Any],
               let stored = record["token"] as? String else { throw StoreError.storage }
+        if stored.isEmpty { return }
         token = stored
     }
     let parts = token.split(separator: ".", omittingEmptySubsequences: false)
@@ -76,9 +77,10 @@ func transaction() throws {
     if fm.fileExists(atPath: file.path) {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
-        guard let data = try handle.read(upToCount: 65537), data.count <= 65536, data.starts(with: prefix) else { throw StoreError.storage }
+        guard let data = try handle.read(upToCount: 65537), data.count <= 65536, data.starts(with: prefix) else { throw StoreError.record }
         let box = try AES.GCM.SealedBox(combined: Data(data.dropFirst(prefix.count)))
-        let plain = try AES.GCM.open(box, using: licenseKey(), authenticating: prefix)
+        let key = try licenseKey()
+        guard let plain = try? AES.GCM.open(box, using: key, authenticating: prefix) else { throw StoreError.protected }
         guard let text = String(data: plain, encoding: .utf8), !text.isEmpty else { throw StoreError.storage }
         try checkRecord(text)
         value = text
@@ -105,6 +107,13 @@ func transaction() throws {
     _ = readLine()
 }
 
+if Array(CommandLine.arguments.dropFirst()) == ["--device-request"] {
+    do { try send(["device": try deviceID()]); exit(0) }
+    catch { try? send(["error": "device"]); exit(1) }
+}
+guard CommandLine.arguments.count == 1 else { exit(1) }
 do { try transaction() }
 catch StoreError.busy { try? send(["error": "busy"]); exit(1) }
+catch StoreError.protected { try? send(["error": "protected"]); exit(1) }
+catch StoreError.record { try? send(["error": "record"]); exit(1) }
 catch { try? send(["error": "store"]); exit(1) }

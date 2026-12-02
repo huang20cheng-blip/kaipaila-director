@@ -30,6 +30,21 @@ function fixture(value = '') {
 }
 const ok = token => ({ protocol: config.protocol, status: 200, token });
 
+test('a device request remains available with a locked store and cannot grant entry', async () => {
+    const modes = [];
+    const api = createPluginLicense({ config, request: assert.fail, transaction: async (fn, deviceOnly) => {
+        modes.push(deviceOnly);
+        if (!deviceOnly) throw Error('locked');
+        const answer = await fn({ device });
+        assert.deepEqual(Object.keys(answer), ['result']);
+        return answer.result;
+    } });
+    await assert.rejects(api.run('status'), /locked/);
+    assert.deepEqual(await api.run('export'), { format: 'muki-device-request-v1', product_id: config.product_id, device_id: device, client_version: '2.1.0' });
+    await assert.rejects(api.run('enter'), /locked/);
+    assert.deepEqual(modes, [false, true, false]);
+});
+
 test('a previously activated machine opens offline and does not rebind or shorten its original term', async () => {
     const f = fixture(ticket({ ...base, license_kind: 'perpetual-v1' }));
     assert.deepEqual(await f.start().run('startup'), { allowed: true, expires: null, message: '' });

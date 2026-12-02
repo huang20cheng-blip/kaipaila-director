@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('directorDesktop', {
         let saved = false; try { saved = await callback() === true; } catch { }
         ipcRenderer.send('director-save-close-result', { id: data.id, saved });
     }; ipcRenderer.on('director-save-before-close', fn); return () => ipcRenderer.removeListener('director-save-before-close', fn); },
-    ...(process.platform === 'win32' ? {
+    ...(['win32', 'darwin'].includes(process.platform) ? {
         detectConnector: data => invoke('detect-connector', data), startConnector: () => invoke('start-connector'),
     } : {}),
     profiles: () => invoke('profiles'), configure: data => invoke('configure', data), test: id => invoke('test', id),
