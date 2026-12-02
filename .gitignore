@@ -48,6 +48,7 @@ release/
 !/scripts/build-builtin-skill.mjs
 !/scripts/offline-project-entry.ts
 !/scripts/prepare-desktop.mjs
+!/scripts/prepare-license-store.mjs
 !/scripts/desktop-dev.mjs
 !/scripts/check-release-privacy.mjs
 !/scripts/package-portable.ps1

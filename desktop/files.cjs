@@ -6,13 +6,13 @@ const { createFileHost } = require('./file-host.cjs');
 const { installFilePermissions } = require('./file-permissions.cjs');
 const { createAutomationFiles } = require('./automation-files.cjs');
 
-function attachFiles(window, { isBusy = () => false } = {}) {
+function attachFiles(window, { isBusy = () => false, mayUse = () => true, directoryName = 'KaipailaDirector' } = {}) {
     const session = window.webContents.session;
-    installFilePermissions(session, window.webContents);
+    installFilePermissions(session, window.webContents, mayUse);
     const trusted = event => event.sender === window.webContents && event.senderFrame?.url === 'director://app/';
     const host = createFileHost({ directory: app.getPath('userData'), defaults: {
-        projects: path.join(app.getPath('documents'), 'KaipailaDirector', 'Projects'),
-        exports: path.join(app.getPath('documents'), 'KaipailaDirector', 'Exports'),
+        projects: path.join(app.getPath('documents'), directoryName, 'Projects'),
+        exports: path.join(app.getPath('documents'), directoryName, 'Exports'),
     }, chooseDirectory: async (kind, defaultPath) => {
         const result = await dialog.showOpenDialog(window, { title: kind === 'projects' ? text(window, '默认工程目录') : text(window, '默认导出目录'), defaultPath, properties: ['openDirectory', 'createDirectory'] });
         return result.canceled ? null : result.filePaths[0];
@@ -27,6 +27,9 @@ function attachFiles(window, { isBusy = () => false } = {}) {
     ipcMain.on('director-close-state', closingState);
     ipcMain.handle('director-files', async (event, input) => {
         if (!trusted(event)) return { ok: false, error: '拒绝未知页面' };
+        // Preserve an already-open document when the user chooses Save and quit at expiry.
+        if (!mayUse() && !(closeRequest && ['locations','project-destination','save-project'].includes(input?.action)))
+            return { ok: false, error: '设备授权已到期，请重新验证。' };
         try {
             await host.ready;
             if (typeof input?.action === 'string' && input.action.startsWith('automation-')) return { ok: true, data: await automation.call(input.action, input.data) };

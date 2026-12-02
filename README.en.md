@@ -9,6 +9,10 @@ A 3D previsualization tool for AI video production. Build sets, block character 
 
 Personal edition 0.1.0.
 
+The desktop app shares device activation with the Kaipaila plug-in. An activated computer opens the editor directly. On a new computer, use the plug-in activation code or import an offline license issued for that device. The original expiry and device limit apply.
+
+The Windows installer includes Codex Local Connector 1.0.1. Open Director Assistant → Channel Settings to start it. Each sign-in opens a separate Chrome or Edge window. Close the previous connector before starting the new version.
+
 ## Features
 
 | Feature | What you can do |

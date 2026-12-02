@@ -37,6 +37,12 @@ export function mountApplicationMenu() {
     const discussion = discussionGroupButton();
     discussion.id = 'help-discussion-group';
     document.querySelector('.side-bottom')!.append(discussion);
+    if (window.directorDesktop?.showDeviceAccess) {
+        const access = document.createElement('button');
+        access.id = 'help-device-access';
+        access.onclick = () => window.directorDesktop?.showDeviceAccess?.();
+        document.querySelector('.side-bottom')!.append(access);
+    }
     const definitions: [string, string, [string, string][][]][] = [
         ['file', '文件', [
             [['[data-act="scene-templates"]', '新建工程'], ['[data-act="open"]', '打开']],
@@ -62,7 +68,7 @@ export function mountApplicationMenu() {
         ['extensions', '扩展', [[['[data-act="plugins-open"]', '插件']]]],
         ['help', '帮助', [
             [['[data-act="help"]', '操作与快捷键'], ['[data-act="about"]', '关于']],
-            [['#help-discussion-group', '加入讨论群']],
+            [['#help-device-access', '设备授权'], ['#help-discussion-group', '加入讨论群']],
         ]],
     ];
     const menus: { trigger: HTMLButtonElement; menu: HTMLDivElement }[] = [];

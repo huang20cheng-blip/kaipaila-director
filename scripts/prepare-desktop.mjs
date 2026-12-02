@@ -7,6 +7,10 @@ import { publicFiles as publicSkillFiles } from './builtin-skill-files.cjs';
 import { releaseVersion, parseReleaseVersion } from '../desktop/release-version.cjs';
 import './build-offline-skill.mjs';
 import {prepareBundledLite} from './prepare-bundled-lite.mjs';
+import accessFiles from '../desktop/access/files.cjs';
+import { prepareLicenseStore } from './prepare-license-store.mjs';
+import connectorRelease from '../desktop/connector-release.cjs';
+import { downloadFile, digest } from '../desktop/video-reconstruction/download.cjs';
 
 const check = spawnSync(process.execPath, ['scripts/check-release-privacy.mjs'], { stdio: 'inherit' });
 if (check.status !== 0) process.exit(check.status || 1);
@@ -63,6 +67,18 @@ icnsHeader.write('icns', 0, 'ascii');
 icnsHeader.writeUInt32BE(icnsHeader.length + contents.length, 4);
 await fs.writeFile('desktop/icon.icns', Buffer.concat([icnsHeader, contents]));
 await fs.copyFile('desktop/main.cjs', path.join(desktopRoot, 'desktop/main.cjs'));
+await fs.mkdir(path.join(desktopRoot, 'desktop/access'), { recursive: true });
+for (const file of accessFiles) await fs.copyFile(file, path.join(desktopRoot, file));
+await prepareLicenseStore(desktopRoot);
+if (process.platform === 'win32') {
+    const cache = path.resolve('tmp/build-downloads/connector');
+    const source = await downloadFile(connectorRelease, cache, { signal: AbortSignal.timeout(300000) });
+    const destination = path.join(desktopRoot, 'connector', connectorRelease.file);
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    await fs.copyFile(source, destination);
+    if ((await fs.stat(destination)).size !== connectorRelease.bytes || await digest(destination) !== connectorRelease.sha256)
+        throw Error('Bundled Windows connector failed verification.');
+}
 await build({entryPoints:['desktop/language.cjs'],outfile:path.join(desktopRoot,'desktop/language.cjs'),bundle:true,platform:'node',format:'cjs',external:['electron'],sourcemap:false,minify:true});
 await fs.copyFile('desktop/preload.cjs', path.join(desktopRoot, 'desktop/preload.cjs'));
 await fs.mkdir(path.join(desktopRoot,'desktop/blender-import'),{recursive:true});

@@ -1,7 +1,7 @@
 export interface Channel { codexConnector?: boolean; id: string; name: string; protocol: 'chat' | 'responses' | 'anthropic'; baseUrl: string; model: string; hasKey: boolean; remembered: boolean; stream: boolean; maxTokens: number; maxRounds: number }
 export interface ConnectorStatus {
     state: 'ready' | 'stopped' | 'not-installed' | 'signed-out' | 'empty' | 'pair' | 'unauthorized' | 'unavailable' | 'changed' | 'unsupported' | 'started' | 'running' | 'download';
-    installed: boolean; downloadAvailable?: boolean; running: boolean; reason: string; port: number | null; baseUrl: string;
+    installed: boolean; downloadAvailable?: boolean; bundled?: boolean; running: boolean; reason: string; port: number | null; baseUrl: string;
     /** Reference to a grant held by the main process. */
     key: string | null; models: string[];
 }
@@ -14,6 +14,7 @@ export interface AgentEvent { type: string; text?: string; name?: string; status
 declare global {
     interface Window { directorDesktop?: {
         windowChrome?: 'custom';
+        showDeviceAccess?(): void;
         systemLanguage?: 'zh-CN'|'en';
         reconstruction?(action: string, data?: Record<string, unknown>): Promise<DesktopResult<any>>;
         blender?(action: string, data?: Record<string, unknown>): Promise<DesktopResult<any>>;

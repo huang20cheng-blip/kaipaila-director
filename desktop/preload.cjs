@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const invoke = (action, data) => ipcRenderer.invoke('director-host', { action, data });
 contextBridge.exposeInMainWorld('directorDesktop', {
     windowChrome: 'custom',
+    showDeviceAccess: () => ipcRenderer.send('director-access-open'),
     systemLanguage: process.argv.includes('--director-system-language=zh-CN')?'zh-CN':'en',
     appMetrics: () => invoke('app-metrics'),
     reconstruction: (action, data) => invoke('reconstruction', {action, data}),

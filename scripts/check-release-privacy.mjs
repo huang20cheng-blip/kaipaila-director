@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { publicFiles as publicSkillFiles } from './builtin-skill-files.cjs';
 import {FILES as liteFiles} from '../desktop/video-reconstruction/lite-runtime.cjs';
 import {digest} from '../desktop/video-reconstruction/download.cjs';
+import accessFiles from '../desktop/access/files.cjs';
 
 // Scan compiled web payload only. Never put this script or its local denylist in the installer.
 const root = path.resolve('dist');
@@ -88,6 +89,9 @@ const extraFiles = ['desktop/main.cjs', 'desktop/preload.cjs', 'desktop/integrat
 extraFiles.push('desktop/automation-files.cjs', 'desktop/model-files.ts', 'desktop/file-host.cjs', 'desktop/files.cjs');
 extraFiles.push('desktop/extensions.cjs','desktop/extensions/host.cjs','desktop/extensions/store.cjs','desktop/extensions/worker.cjs');
 extraFiles.push('desktop/mcp-connection.cjs', 'desktop/mcp-stdio.cjs');
+extraFiles.push(...accessFiles);
+extraFiles.push('desktop/access/PluginStore.cs', 'desktop/access/PluginStore.swift');
+if (process.argv.includes('--desktop')) extraFiles.push(...accessFiles.map(file => '.audit/desktop-app/' + file));
 extraFiles.push('desktop/language.cjs','desktop/blender-import/host.cjs','desktop/blender-import/discovery.cjs','desktop/blender-import/export-scene.py','desktop/blender-import/materials.py');
 if(process.argv.includes('--desktop'))extraFiles.push('.audit/desktop-app/desktop/blender-import/export-scene.py');
 const reconstructionFiles=['host.cjs','manifest.cjs','download.cjs','runtime.cjs','storage.cjs','video-source.cjs','run-inference.py','convert-analysis.py','gltf-rig.py','preview.py','Human3R-LICENSE.txt','FlowHMR-LICENSE.txt','flow-worker.py','flow-camera.py','flow-requirements.txt','flow-runtime.cjs','flow-manifest.cjs','MediaPipe-LICENSE.txt','lite-runtime.cjs','lite-runner.cjs','lite-preload.cjs'];

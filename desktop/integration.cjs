@@ -17,7 +17,8 @@ const { createAppMetrics } = require('./app-metrics.cjs');
 const { createSkillStore } = require('./skills/store.cjs');
 const { createSkillHost } = require('./skills/host.cjs');
 const { TOOL_DEFINITIONS, MCP_TOOL_DEFINITIONS, DISCUSSION_TOOLS, isDiscussionToolCall, BUILTIN_SKILL } = require('./tools-contract.cjs');
-function attachIntegration(window) {
+const connectorRelease = require('./connector-release.cjs');
+function attachIntegration(window, mayUse = () => true) {
     let blender;
     const getBlender=()=>blender??=createBlenderHost({directory:path.join(app.getPath('userData'),'blender-import'),script:app.isPackaged?path.join(process.resourcesPath,'blender-import/export-scene.py'):path.join(app.getAppPath(),'desktop/blender-import/export-scene.py'),readModelFiles});
     const videoSource=createVideoSource();
@@ -40,6 +41,7 @@ function attachIntegration(window) {
     void skills.ready.catch(() => {});
     const trusted = event => event.sender === window.webContents && event.senderFrame?.url === 'director://app/';
     const callTool = async (name, args) => {
+        if (!mayUse()) return { ok: false, error: '设备授权已到期，请重新验证。' };
         if(name==='director_media'&&args?.action==='import'){try{args=await prepareMediaImport(args);}catch(error){return {ok:false,error:error.message};}}
         return name === 'director_skill'
         ? skills.tool(args).then(data => ({ ok: true, data }), error => ({ ok: false, error: error.message }))
@@ -54,6 +56,8 @@ function attachIntegration(window) {
     void mcp.initialize();
     const connector = createCodexConnector({
         downloadDirectory: path.join(app.getPath('userData'), 'downloads'),
+        bundledInstaller: process.platform === 'win32' && app.isPackaged &&
+            { ...connectorRelease, path: path.join(process.resourcesPath, 'connector', connectorRelease.file) },
         openInstaller: file => shell.openPath(file),
     });
     const host = createAIHost({ connector, directory: app.getPath('userData'), safeStorage, definitions: TOOL_DEFINITIONS, discussionTools: DISCUSSION_TOOLS, isDiscussionToolCall, callTool,
@@ -67,6 +71,7 @@ function attachIntegration(window) {
         if (!trusted(event)) throw new Error('拒绝未知页面');
         try {
             const { action, data } = input || {}; let result;
+            if (!mayUse() && action !== 'window-control') throw Error('设备授权已到期，请重新验证。');
             if (action === 'window-control') {
                 if (!['state', 'minimize', 'maximize', 'close'].includes(data)) throw new Error('未知窗口操作');
                 if (data === 'minimize') window.minimize();
@@ -152,6 +157,6 @@ function attachIntegration(window) {
     window.on('closed', () => { host.stop(); blender?.dispose(); void reconstruction?.then(runtime=>runtime.dispose()).catch(()=>{}); void mcp.close(); for (const task of pending.values()) { clearTimeout(task.timer); task.resolve({ ok: false, execution: 'unknown', error: '软件已关闭，调用结果未确认；请重新读取工程，不要直接重复写入' }); }
         windowEvents.forEach(name => window.removeListener(name, notifyWindowState));
         ipcMain.removeHandler('director-host'); ipcMain.removeListener('director-tool-result', resultHandler); ipcMain.removeListener('director-tools-ready', readyHandler); });
-    return { videoResponse:request=>videoSource.respond(request), isBusy: () => !!blender?.isBusy() || host.isRunning() || skillHost.isBusy() || pending.size > 0 || !!reconstructionRuntime?.isBusy() };
+    return { suspend: () => host.stop(), videoResponse:request=>videoSource.respond(request), isBusy: () => !!blender?.isBusy() || host.isRunning() || skillHost.isBusy() || pending.size > 0 || !!reconstructionRuntime?.isBusy() };
 }
 module.exports = { attachIntegration };

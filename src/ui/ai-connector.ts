@@ -22,7 +22,7 @@ export function mountAIConnector(panel: HTMLElement, profiles: () => Channel[]) 
     if (detect && start && state && bridge?.detectConnector && bridge.startConnector) {
         const show = (value: ConnectorStatus) => {
             state.textContent = value.reason;
-            start.textContent = value.installed ? '启动连接器' : value.downloadAvailable === false ? '打开下载说明' : '下载连接器';
+            start.textContent = value.bundled ? '启动随包连接器' : value.installed ? '启动连接器' : value.downloadAvailable === false ? '打开下载说明' : '下载连接器';
         };
         const load = async (launch: boolean) => {
             const current = ++revision;

@@ -4,14 +4,9 @@ const { randomUUID } = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { load, JSON_SCHEMA } = require('js-yaml');
-const { downloadFile } = require('./video-reconstruction/download.cjs');
+const { downloadFile, digest } = require('./video-reconstruction/download.cjs');
 
-// Windows x64 安装包官方直链。留空时显示下载说明，更换版本时同步更新 INSTALLER 的大小与 SHA-256。
-const CONNECTOR_DOWNLOAD_URL = 'https://github.com/huang20cheng-blip/kaipaila-codex-connector/releases/download/v1.0.0/KaipailaCodexConnector-1.0.0-Windows-x64.exe';
-const INSTALLER = {
-    file: 'Codex本地连接器-1.0.0-Windows-x64.exe', bytes: 82695168,
-    sha256: '1e4616109d54617dd78bb490fd32895785a23406d51e17fb89ffbb4a89db4145',
-};
+const INSTALLER = require('./connector-release.cjs');
 const PAIR = '请在连接器点击「获取临时 API」，粘贴接口地址和密钥，再检测。';
 const STOPPED = '连接器未运行。';
 const STALE = '连接器会话已变化，请获取新的临时 API 并重新检测。';
@@ -63,7 +58,7 @@ function startProgram({ cwd, exe, main }) {
 }
 
 function createCodexConnector({ localAppData = process.env.LOCALAPPDATA, platform = process.platform,
-    downloadUrl = CONNECTOR_DOWNLOAD_URL, downloadDirectory, openInstaller,
+    downloadUrl = INSTALLER.url, downloadDirectory, openInstaller, bundledInstaller,
     launch = startProgram, guiOpen = isGuiOpen, request = fetch } = {}) {
     const downloadAvailable = URL.canParse(downloadUrl) && new URL(downloadUrl).protocol === 'https:';
     const root = localAppData && path.join(localAppData, 'KaipailaCodexConnector');
@@ -101,8 +96,8 @@ function createCodexConnector({ localAppData = process.env.LOCALAPPDATA, platfor
             installed = running || Boolean(await installedProgram(path.join(root, 'App')));
             if (!running) {
                 if (installed) return result('stopped', true, false, STOPPED);
-                return result('not-installed', false, false, downloadAvailable ? '未安装连接器。' : '未安装连接器，下载地址尚未配置。',
-                    { downloadAvailable });
+                return result('not-installed', false, false, bundledInstaller ? '可直接启动导演台随附的连接器。' :
+                    downloadAvailable ? '未安装连接器。' : '未安装连接器，下载地址尚未配置。', { downloadAvailable, bundled: Boolean(bundledInstaller) });
             }
             const internalPort = await servicePort();
             if (!internalPort) return result('unavailable', true, true, '连接器运行配置中的端口无效。');
@@ -164,7 +159,17 @@ function createCodexConnector({ localAppData = process.env.LOCALAPPDATA, platfor
         if (platform !== 'win32' || !root) return result('unsupported', false, false, '本地连接器目前仅支持 Windows。');
         let installed = false;
         try {
-            if (await session()) return result('running', true, true, '连接器已启动。');
+            if (await session()) return result('running', true, true, bundledInstaller ?
+                '连接器正在运行。如需切换到随包版本，请先退出旧窗口，再点启动连接器。' : '连接器已启动。');
+            if (bundledInstaller) {
+                if (await guiOpen()) return result('running', true, true, '请先退出已打开的连接器窗口，再启动随包版本。');
+                const { path: file, bytes, sha256 } = bundledInstaller;
+                const item = await stat(file);
+                if (!item?.isFile() || item.size !== bytes || await digest(file) !== sha256)
+                    return result('unavailable', false, false, '随包连接器校验失败，请重新安装完整的导演台。', { bundled: true });
+                if (await openInstaller(file)) return result('unavailable', false, false, '无法打开随包连接器。', { bundled: true });
+                return result('started', true, false, '已打开随包连接器，请在窗口中点击「登录 Codex」。');
+            }
             const program = await installedProgram(path.join(root, 'App'));
             if (!program) {
                 if (!downloadAvailable)

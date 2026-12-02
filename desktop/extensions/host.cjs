@@ -3,7 +3,7 @@ const {ipcMain,dialog,app,utilityProcess}=require('electron');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {createExtensionStore}=require('./store.cjs');
-function attachExtensions(window){
+function attachExtensions(window, mayUse = () => true){
     const store=createExtensionStore(app.getPath('userData')),workers=new Map(),editorCalls=new Map();
     const trusted=e=>e.sender===window.webContents&&e.senderFrame?.url==='director://app/';
     const reply=(e,m)=>{if(!trusted(e))return;const p=editorCalls.get(m?.id);if(!p)return;editorCalls.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(m.error)):p.resolve(m.result);};
@@ -52,10 +52,10 @@ function attachExtensions(window){
         }
         throw Error('未知插件操作');
     }
-    ipcMain.handle('director-extensions',async(e,args)=>{if(!trusted(e))return {ok:false,error:'拒绝未知页面'};try{return {ok:true,data:await action(args)};}catch(error){return {ok:false,error:error.message};}});
+    ipcMain.handle('director-extensions',async(e,args)=>{if(!trusted(e)||!mayUse())return {ok:false,error:'页面或设备未获授权'};try{return {ok:true,data:await action(args)};}catch(error){return {ok:false,error:error.message};}});
     const stopAll=()=>{for(const id of workers.keys())void stop(id);};
     window.webContents.on('did-start-navigation',e=>{if(e.isMainFrame&&!e.isSameDocument)stopAll();});
     window.on('closed',()=>{stopAll();ipcMain.removeHandler('director-extensions');ipcMain.removeListener('director-extension-reply',reply);});
-    return {asset:(id,digest,relative)=>store.asset(id,digest,relative)};
+    return {suspend:stopAll,asset:(id,digest,relative)=>store.asset(id,digest,relative)};
 }
 module.exports={attachExtensions};

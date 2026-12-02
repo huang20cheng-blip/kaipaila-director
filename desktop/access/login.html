@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>开拍啦AI导演台 · 插件授权</title>
+<style>
+:root{color-scheme:dark;font:15px/1.55 system-ui,sans-serif;background:#17191c;color:#f4f4f5}*{box-sizing:border-box}
+body{margin:0}main{max-width:570px;margin:auto;padding:28px}h1{font-size:23px;margin:0}p{color:#c1c3c7;margin:6px 0 16px}
+button,input{font:inherit;border-radius:5px;padding:7px 12px;border:1px solid #51545b;background:#292c31;color:inherit}
+button{cursor:pointer}button.primary{background:#f0f0f1;color:#17191c}button:disabled{opacity:.6;cursor:wait}
+input{width:100%;margin:4px 0 12px;background:#101114}details{border-top:1px solid #393c41;margin-top:18px;padding-top:12px}summary{cursor:pointer}
+details p{margin:8px 0}button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid #94c4ff;outline-offset:2px}
+</style></head><body><main>
+<h1>开拍啦AI导演台</h1><p id="status" role="status" aria-live="polite">正在核验本机的开拍啦插件授权…</p>
+<form id="activation" hidden><label for="code">插件激活码</label><input id="code" type="password" maxlength="256" required autocomplete="off" spellcheck="false">
+<button class="primary">激活本机</button> <button type="button" id="refresh">重新检测</button></form>
+<button type="button" id="enter" class="primary" hidden>进入导演台</button>
+<details><summary>离线激活</summary><p>将设备请求交给插件授权管理员，再导入管理员签发的本机授权文件。</p>
+<button type="button" id="export">导出设备请求</button> <button type="button" id="import">导入离线授权</button></details>
+</main><script src="login.js"></script></body></html>

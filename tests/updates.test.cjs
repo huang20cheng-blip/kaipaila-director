@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const metadata = require('../package.json');
 
-async function openDesktop({ packaged = false, fileError = false, response = 0, browserError = false } = {}) {
+async function openDesktop({ packaged = false, fileError = false, response = 0, browserError = false, authorized = true } = {}) {
     const opened = [], messages = [], timers = [];
     const app = Object.assign(new EventEmitter(), {
         isPackaged: packaged, commandLine: { hasSwitch: () => false }, setName() {}, setAppUserModelId() {},
@@ -25,10 +25,11 @@ async function openDesktop({ packaged = false, fileError = false, response = 0, 
     }
     class Tray extends EventEmitter { setToolTip() {} destroy() {} }
     const modules = {
-        electron: { app, BrowserWindow, Tray, protocol: { registerSchemesAsPrivileged() {}, handle() {} }, Menu: { setApplicationMenu() {} },
+        electron: { app, BrowserWindow, Tray, ipcMain: new EventEmitter(), protocol: { registerSchemesAsPrivileged() {}, handle() {} }, Menu: { setApplicationMenu() {} },
             shell: { openExternal: async url => { opened.push(url); if (browserError) throw Error('unavailable'); } },
             dialog: { showErrorBox: (title, message) => messages.push({ title, message }), showMessageBox: async (_parent, options) => { messages.push(options); return { response }; } } },
         '../package.json': metadata,
+        './access/gate.cjs': { createAccessGate: ({ openEditor }) => ({ allowed: () => authorized, start() { if (authorized) openEditor(); } }) },
         './integration.cjs': { attachIntegration: () => ({ isBusy: () => false }) },
         './files.cjs': { attachFiles: () => ({ ready: fileError ? Promise.reject(Error('unavailable')) : Promise.resolve(), preventUnload: () => { prevented++; } }) },
         './extensions.cjs': { attachExtensions: () => ({}) },
@@ -44,7 +45,7 @@ async function openDesktop({ packaged = false, fileError = false, response = 0, 
     return { window, openWindow, opened, messages, timers, prevented: () => prevented };
 }
 
-test('desktop startup opens the local editor with no external navigation or background update timer', async () => {
+test('authorized desktop startup opens the local editor with no external navigation or background update timer', async () => {
     for (const packaged of [true, false]) {
         const desktop = await openDesktop({ packaged });
         assert.equal(desktop.window.url, 'director://app/');
@@ -53,6 +54,12 @@ test('desktop startup opens the local editor with no external navigation or back
         desktop.window.webContents.emit('will-prevent-unload', {});
         assert.equal(desktop.prevented(), 1);
     }
+});
+
+test('desktop startup waits for authorization before creating an editor', async () => {
+    const desktop = await openDesktop({ authorized: false });
+    assert.equal(desktop.window, undefined);
+    assert.deepEqual(desktop.opened, []);
 });
 
 test('only the exact discussion link opens externally and no child window is created', async () => {
