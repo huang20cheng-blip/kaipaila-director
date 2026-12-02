@@ -134,8 +134,6 @@ Blender 导入侧重可编辑的布景和调度，保留基础外观；复杂程
 
 ## 许可与致谢
 
-本项目基于 DirectorDesk（MIT）修改
-
 工程源码采用 [MIT](LICENSE)。第三方组件、模型和素材遵循各自许可：
 
 - [MediaPipe · Apache 2.0](desktop/video-reconstruction/MediaPipe-LICENSE.txt)
