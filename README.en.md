@@ -7,7 +7,9 @@ A 3D previsualization tool for AI video production. Build sets, block character 
 
 ![Stage view, camera view, and timeline](docs/images/workspace-current-en.png)
 
-Personal edition 0.1.2.
+Personal edition 0.1.3.
+
+This release improves local video imports and exports to shared drives, and adds a directing and cinematography guide to the built-in skill.
 
 The desktop app shares device activation with the Kaipaila plug-in. An activated computer opens the editor directly. On a new computer, use the plug-in activation code or import an offline license issued for that device. The original expiry and device limit apply.
 

@@ -65,9 +65,13 @@ test('old or damaged profile copies cannot replace the packaged instructions', (
 test('concurrent built-in list and read operations work offline without a request', t => temporary(async directory => {
     const network = t.mock.method(globalThis, 'fetch', () => { throw Error('unexpected network request'); });
     const store = createSkillStore({ directory, builtin });
-    const [entries, main, reference] = await Promise.all([store.list(), store.read(), store.tool({ path: 'references/camera.md' })]);
+    const [entries, main, reference, directing] = await Promise.all([
+        store.list(), store.read(), store.tool({ path: 'references/camera.md' }), store.tool({ path: 'references/director-craft.md' }),
+    ]);
     assert.equal(entries.find(entry => entry.builtin).version, main.version);
     assert.equal(main.instructions, builtin.instructions);
     assert.equal(reference.instructions, builtin.references['references/camera.md']);
+    assert.equal(directing.instructions, builtin.references['references/director-craft.md']);
+    assert.match(directing.instructions, /导演身份与视听摄影/);
     assert.equal(network.mock.callCount(), 0);
 }));
